@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../../lib/api';
 import ErrorAlert from '../../components/ErrorAlert';
+import ImageUploadField from '../../components/ImageUploadField';
 import { getErrorMessage } from '../../lib/errors';
 
 interface Category {
@@ -176,6 +177,7 @@ function CategoryForm({
   const [sortOrder, setSortOrder] = useState(category?.sortOrder ?? 0);
   const [isActive, setIsActive] = useState(category?.isActive ?? true);
   const [submitting, setSubmitting] = useState(false);
+  const [uploadingImage, setUploadingImage] = useState(false);
   const [error, setError] = useState('');
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -239,12 +241,13 @@ function CategoryForm({
             className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-amber-400"
           />
         </div>
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Image URL</label>
-          <input
+        <div className="sm:col-span-2">
+          <ImageUploadField
+            label="Category image"
             value={imageUrl}
-            onChange={(e) => setImageUrl(e.target.value)}
-            className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-amber-400"
+            onChange={setImageUrl}
+            onUploadingChange={setUploadingImage}
+            hint="JPG, PNG, WebP or GIF, up to 4 MB"
           />
         </div>
         <div className="flex items-center gap-2 pt-6">
@@ -263,10 +266,16 @@ function CategoryForm({
           </button>
           <button
             type="submit"
-            disabled={submitting}
+            disabled={submitting || uploadingImage}
             className="px-4 py-2 bg-amber-400 hover:bg-amber-500 text-gray-900 font-semibold rounded-lg text-sm disabled:opacity-50"
           >
-            {submitting ? 'Saving...' : category ? 'Update' : 'Create'}
+            {submitting
+              ? 'Saving...'
+              : uploadingImage
+                ? 'Uploading image...'
+                : category
+                  ? 'Update'
+                  : 'Create'}
           </button>
         </div>
       </form>
