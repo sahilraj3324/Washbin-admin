@@ -11,6 +11,7 @@ interface Category {
   slug: string;
   description?: string;
   imageUrl?: string;
+  iconUrl?: string;
   sortOrder: number;
   isActive: boolean;
   createdAt: string;
@@ -113,7 +114,18 @@ export default function CategoryList() {
             <tbody>
               {categories.map((cat) => (
                 <tr key={cat._id} className="border-b border-gray-100 hover:bg-gray-50">
-                  <td className="px-4 py-3 font-medium text-gray-900">{cat.name}</td>
+                  <td className="px-4 py-3 font-medium text-gray-900">
+                    <div className="flex items-center gap-3">
+                      {(cat.iconUrl || cat.imageUrl) && (
+                        <img
+                          src={cat.iconUrl ?? cat.imageUrl}
+                          alt=""
+                          className="h-9 w-9 rounded-full border border-gray-200 object-cover"
+                        />
+                      )}
+                      <span>{cat.name}</span>
+                    </div>
+                  </td>
                   <td className="px-4 py-3 text-gray-500 font-mono text-xs">{cat.slug}</td>
                   <td className="px-4 py-3 text-gray-600">{cat.sortOrder}</td>
                   <td className="px-4 py-3">
@@ -173,7 +185,9 @@ function CategoryForm({
 }) {
   const [name, setName] = useState(category?.name ?? '');
   const [description, setDescription] = useState(category?.description ?? '');
-  const [imageUrl, setImageUrl] = useState(category?.imageUrl ?? '');
+  const [iconUrl, setIconUrl] = useState(
+    category?.iconUrl ?? category?.imageUrl ?? '',
+  );
   const [sortOrder, setSortOrder] = useState(category?.sortOrder ?? 0);
   const [isActive, setIsActive] = useState(category?.isActive ?? true);
   const [submitting, setSubmitting] = useState(false);
@@ -185,7 +199,13 @@ function CategoryForm({
     setSubmitting(true);
     setError('');
     try {
-      const data = { name, description: description || undefined, imageUrl: imageUrl || undefined, sortOrder, isActive };
+      const data = {
+        name,
+        description: description || undefined,
+        iconUrl: iconUrl || undefined,
+        sortOrder,
+        isActive,
+      };
       if (category) {
         await api.patch(`/admin/categories/${category._id}`, data);
       } else {
@@ -243,11 +263,12 @@ function CategoryForm({
         </div>
         <div className="sm:col-span-2">
           <ImageUploadField
-            label="Category image"
-            value={imageUrl}
-            onChange={setImageUrl}
+            label="Category icon"
+            value={iconUrl}
+            onChange={setIconUrl}
             onUploadingChange={setUploadingImage}
-            hint="JPG, PNG, WebP or GIF, up to 4 MB"
+            hint="Use a square JPG, PNG, WebP or GIF, up to 4 MB"
+            compact
           />
         </div>
         <div className="flex items-center gap-2 pt-6">
