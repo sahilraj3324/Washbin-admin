@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../hooks/useAuth';
 import { useNavigate } from 'react-router-dom';
+import { getErrorMessage } from '../lib/errors';
 
 export default function Login() {
   const { login } = useAuth();
@@ -17,8 +18,8 @@ export default function Login() {
     try {
       await login(email, password);
       navigate('/', { replace: true });
-    } catch (err: any) {
-      setError(err.response?.data?.message ?? 'Login failed');
+    } catch (err: unknown) {
+      setError(getErrorMessage(err, 'Login failed'));
     } finally {
       setSubmitting(false);
     }

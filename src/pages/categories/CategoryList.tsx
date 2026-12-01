@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../../lib/api';
+import ErrorAlert from '../../components/ErrorAlert';
+import { getErrorMessage } from '../../lib/errors';
 
 interface Category {
   _id: string;
@@ -18,29 +20,31 @@ export default function CategoryList() {
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<Category | null>(null);
-
-  const fetchCategories = async () => {
-    try {
-      const res = await api.get('/admin/categories');
-      setCategories(res.data);
-    } catch {
-      // handled by interceptor
-    } finally {
-      setLoading(false);
-    }
-  };
+  const [error, setError] = useState('');
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
-    fetchCategories();
-  }, []);
+    const fetchCategories = async () => {
+      try {
+        const res = await api.get('/admin/categories');
+        setCategories(res.data);
+      } catch (requestError) {
+        setError(getErrorMessage(requestError, 'Unable to load categories.'));
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    void fetchCategories();
+  }, [reloadKey]);
 
   const handleDelete = async (id: string, name: string) => {
     if (!confirm(`Delete category "${name}"? This cannot be undone.`)) return;
     try {
       await api.delete(`/admin/categories/${id}`);
       setCategories((prev) => prev.filter((c) => c._id !== id));
-    } catch {
-      // silent
+    } catch (requestError) {
+      setError(getErrorMessage(requestError, 'Unable to delete the category.'));
     }
   };
 
@@ -52,15 +56,15 @@ export default function CategoryList() {
       setCategories((prev) =>
         prev.map((c) => (c._id === cat._id ? res.data : c)),
       );
-    } catch {
-      // silent
+    } catch (requestError) {
+      setError(getErrorMessage(requestError, 'Unable to update the category.'));
     }
   };
 
   const handleSaved = () => {
     setShowForm(false);
     setEditing(null);
-    fetchCategories();
+    setReloadKey((value) => value + 1);
   };
 
   return (
@@ -77,6 +81,8 @@ export default function CategoryList() {
           + Add Category
         </button>
       </div>
+
+      <ErrorAlert message={error} />
 
       {showForm && (
         <CategoryForm
@@ -184,8 +190,8 @@ function CategoryForm({
         await api.post('/admin/categories', data);
       }
       onSaved();
-    } catch (err: any) {
-      setError(err.response?.data?.message ?? 'Failed to save');
+    } catch (err: unknown) {
+      setError(getErrorMessage(err, 'Failed to save'));
     } finally {
       setSubmitting(false);
     }

@@ -1,6 +1,21 @@
 import { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import api from '../../lib/api';
+import ErrorAlert from '../../components/ErrorAlert';
+import { getErrorMessage } from '../../lib/errors';
+
+interface Address {
+  _id: string;
+  label: string;
+  fullAddress: string;
+  houseNumber?: string;
+  landmark?: string;
+  city: string;
+  state: string;
+  pincode: string;
+  isDefault: boolean;
+  isActive: boolean;
+}
 
 interface Customer {
   _id: string;
@@ -9,15 +24,6 @@ interface Customer {
   email?: string;
   profileImage?: string;
   status: string;
-  addresses: {
-    label?: string;
-    line1: string;
-    line2?: string;
-    city: string;
-    state?: string;
-    pincode: string;
-    isDefault: boolean;
-  }[];
   createdAt: string;
   updatedAt: string;
 }
@@ -27,20 +33,23 @@ export default function CustomerDetail() {
   const [customer, setCustomer] = useState<Customer | null>(null);
   const [loading, setLoading] = useState(true);
   const [updating, setUpdating] = useState(false);
-
-  const fetchCustomer = async () => {
-    try {
-      const res = await api.get(`/admin/customers/${id}`);
-      setCustomer(res.data);
-    } catch {
-      // handled by interceptor
-    } finally {
-      setLoading(false);
-    }
-  };
+  const [addresses, setAddresses] = useState<Address[]>([]);
+  const [error, setError] = useState('');
 
   useEffect(() => {
-    fetchCustomer();
+    const fetchCustomer = async () => {
+      try {
+        const res = await api.get(`/admin/customers/${id}`);
+        setCustomer(res.data.customer);
+        setAddresses(res.data.addresses);
+      } catch (requestError) {
+        setError(getErrorMessage(requestError, 'Unable to load this customer.'));
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    void fetchCustomer();
   }, [id]);
 
   const toggleStatus = async (newStatus: string) => {
@@ -48,8 +57,8 @@ export default function CustomerDetail() {
     try {
       const res = await api.patch(`/admin/customers/${id}/status?status=${newStatus}`);
       setCustomer(res.data);
-    } catch {
-      // silent
+    } catch (requestError) {
+      setError(getErrorMessage(requestError, 'Unable to update customer status.'));
     } finally {
       setUpdating(false);
     }
@@ -60,7 +69,14 @@ export default function CustomerDetail() {
   }
 
   if (!customer) {
-    return <div className="text-center text-gray-400 py-12">Customer not found</div>;
+    return (
+      <div>
+        <ErrorAlert message={error} />
+        {!error && (
+          <div className="py-12 text-center text-gray-400">Customer not found</div>
+        )}
+      </div>
+    );
   }
 
   const statusColors: Record<string, string> = {
@@ -74,6 +90,8 @@ export default function CustomerDetail() {
       <Link to="/customers" className="text-sm text-gray-500 hover:text-gray-700 mb-4 inline-block">
         &larr; Back to Customers
       </Link>
+
+      <ErrorAlert message={error} />
 
       <div className="flex items-start justify-between mb-6">
         <div>
@@ -108,20 +126,16 @@ export default function CustomerDetail() {
 
           <div className="bg-white rounded-xl border border-gray-200 p-6">
             <h2 className="text-lg font-semibold text-gray-900 mb-4">
-              Addresses ({customer.addresses.length})
+              Addresses ({addresses.length})
             </h2>
-            {customer.addresses.length === 0 ? (
+            {addresses.length === 0 ? (
               <p className="text-sm text-gray-400">No addresses saved</p>
             ) : (
               <div className="space-y-3">
-                {customer.addresses.map((addr, i) => (
-                  <div key={i} className="p-3 bg-gray-50 rounded-lg text-sm">
+                {addresses.map((addr) => (
+                  <div key={addr._id} className="p-3 bg-gray-50 rounded-lg text-sm">
                     <div className="flex items-center gap-2 mb-1">
-                      {addr.label && (
-                        <span className="text-xs font-medium bg-gray-200 text-gray-700 px-2 py-0.5 rounded">
-                          {addr.label}
-                        </span>
-                      )}
+                      <span className="text-xs font-medium bg-gray-200 text-gray-700 px-2 py-0.5 rounded">{addr.label}</span>
                       {addr.isDefault && (
                         <span className="text-xs font-medium bg-amber-100 text-amber-700 px-2 py-0.5 rounded">
                           Default
@@ -129,12 +143,10 @@ export default function CustomerDetail() {
                       )}
                     </div>
                     <p className="text-gray-700">
-                      {addr.line1}
-                      {addr.line2 ? `, ${addr.line2}` : ''}
+                      {addr.houseNumber ? `${addr.houseNumber}, ` : ''}{addr.fullAddress}
                     </p>
                     <p className="text-gray-500">
-                      {addr.city}
-                      {addr.state ? `, ${addr.state}` : ''} — {addr.pincode}
+                      {addr.city}, {addr.state} — {addr.pincode}
                     </p>
                   </div>
                 ))}

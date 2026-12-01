@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../../lib/api';
+import ErrorAlert from '../../components/ErrorAlert';
+import { getErrorMessage } from '../../lib/errors';
 
 interface Customer {
   _id: string;
@@ -24,49 +26,52 @@ export default function CustomerList() {
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [total, setTotal] = useState(0);
+  const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [loading, setLoading] = useState(true);
-
-  const fetchCustomers = async () => {
-    setLoading(true);
-    try {
-      const params: Record<string, string> = { page: String(page), limit: '20' };
-      if (search) params.search = search;
-      if (statusFilter) params.status = statusFilter;
-
-      const res = await api.get('/admin/customers', { params });
-      setCustomers(res.data.data);
-      setTotalPages(res.data.totalPages);
-      setTotal(res.data.total);
-    } catch {
-      // handled by interceptor
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const fetchStats = async () => {
-    try {
-      const res = await api.get('/admin/customers/stats');
-      setStats(res.data);
-    } catch {
-      // silent
-    }
-  };
+  const [error, setError] = useState('');
 
   useEffect(() => {
-    fetchCustomers();
-  }, [page, statusFilter]);
+    const fetchCustomers = async () => {
+      setLoading(true);
+      setError('');
+      try {
+        const params: Record<string, string> = { page: String(page), limit: '20' };
+        if (search) params.search = search;
+        if (statusFilter) params.status = statusFilter;
+
+        const res = await api.get('/admin/customers', { params });
+        setCustomers(res.data.data);
+        setTotalPages(res.data.totalPages);
+        setTotal(res.data.total);
+      } catch (requestError) {
+        setError(getErrorMessage(requestError, 'Unable to load customers.'));
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    void fetchCustomers();
+  }, [page, search, statusFilter]);
 
   useEffect(() => {
-    fetchStats();
+    const fetchStats = async () => {
+      try {
+        const res = await api.get('/admin/customers/stats');
+        setStats(res.data);
+      } catch (requestError) {
+        setError(getErrorMessage(requestError, 'Unable to load customer statistics.'));
+      }
+    };
+
+    void fetchStats();
   }, []);
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
     setPage(1);
-    fetchCustomers();
+    setSearch(searchInput.trim());
   };
 
   const statusBadge = (status: string) => {
@@ -91,6 +96,8 @@ export default function CustomerList() {
         </div>
       </div>
 
+      <ErrorAlert message={error} />
+
       {stats && (
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
           {[
@@ -113,8 +120,8 @@ export default function CustomerList() {
             <input
               type="text"
               placeholder="Search by name, phone, email..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
               className="flex-1 px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-amber-400"
             />
             <button

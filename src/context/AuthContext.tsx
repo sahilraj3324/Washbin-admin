@@ -1,39 +1,21 @@
-import {
-  createContext,
-  useContext,
-  useState,
-  useEffect,
-  type ReactNode,
-} from 'react';
+import { useState, useEffect, type ReactNode } from 'react';
 import api from '../lib/api';
-
-interface Admin {
-  id: string;
-  name: string;
-  email: string;
-  role: string;
-}
-
-interface AuthState {
-  admin: Admin | null;
-  token: string | null;
-  loading: boolean;
-  login: (email: string, password: string) => Promise<void>;
-  logout: () => void;
-}
-
-const AuthContext = createContext<AuthState | null>(null);
+import {
+  clearSessionToken,
+  readSessionToken,
+  writeSessionToken,
+} from '../lib/session';
+import { AuthContext, type Admin } from './auth-context';
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [admin, setAdmin] = useState<Admin | null>(null);
   const [token, setToken] = useState<string | null>(
-    () => localStorage.getItem('token'),
+    () => readSessionToken(),
   );
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => token !== null);
 
   useEffect(() => {
     if (!token) {
-      setLoading(false);
       return;
     }
 
@@ -41,7 +23,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .get('/admin-auth/me')
       .then((res) => setAdmin(res.data))
       .catch(() => {
-        localStorage.removeItem('token');
+        clearSessionToken();
         setToken(null);
       })
       .finally(() => setLoading(false));
@@ -50,13 +32,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const login = async (email: string, password: string) => {
     const res = await api.post('/admin-auth/login', { email, password });
     const { accessToken, ...adminData } = res.data;
-    localStorage.setItem('token', accessToken);
+    writeSessionToken(accessToken);
     setToken(accessToken);
     setAdmin(adminData);
   };
 
   const logout = () => {
-    localStorage.removeItem('token');
+    clearSessionToken();
     setToken(null);
     setAdmin(null);
   };
@@ -66,10 +48,4 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       {children}
     </AuthContext.Provider>
   );
-}
-
-export function useAuth() {
-  const ctx = useContext(AuthContext);
-  if (!ctx) throw new Error('useAuth must be inside AuthProvider');
-  return ctx;
 }

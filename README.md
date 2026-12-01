@@ -1,33 +1,57 @@
-# React + TypeScript + Vite
+# Washbin Admin
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+The internal web dashboard for operating Washbin. It is a React 19, TypeScript,
+Vite, and Tailwind application backed by `Washbin-api`.
 
-Currently, two official plugins are available:
+## Features
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- Admin email/password login and session-scoped JWT authentication
+- Live operational dashboard with counts, revenue, and recent bookings
+- Customer search, status management, details, and saved addresses
+- Partner search, verification decisions, suspension, and reactivation
+- Booking oversight with status and type filters
+- Category and service catalogue management
+- Operational service-area management and coordinate-based coverage testing
 
-## React Compiler
+Every data route used by this application is under `/admin/*` and protected by
+the API's admin JWT guard.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Setup
 
-## Expanding the Oxlint configuration
+Requirements: Node.js 22 and a running `Washbin-api` instance.
 
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```bash
+npm install
+cp .env.example .env
+npm run dev
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
-# Washbin-admin
+Set `VITE_API_BASE_URL` in `.env` to the API origin. Environment-specific
+`.env` files are ignored by Git; `.env.example` documents the required key.
+
+The app runs at `http://localhost:5173` by default.
+
+## Commands
+
+```bash
+npm run dev      # development server
+npm run build    # TypeScript and production build
+npm run lint     # Oxlint
+npm test         # Vitest unit tests
+npm run preview  # preview the production build
+```
+
+## Authentication
+
+The API returns an admin JWT from `POST /admin-auth/login`. The dashboard keeps
+it in `sessionStorage`, so it is removed when the browser tab session ends. A
+401 response clears the session and returns the operator to the login screen.
+
+Create the initial API administrator with:
+
+```bash
+cd ../Washbin-api
+ADMIN_EMAIL=admin@example.com ADMIN_PASSWORD='change-me' npm run seed:admin
+```
+
+Use a strong production password and configure `JWT_SECRET` on the API.
