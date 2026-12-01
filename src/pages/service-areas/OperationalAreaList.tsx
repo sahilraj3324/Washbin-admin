@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import ErrorAlert from '../../components/ErrorAlert';
+import ServiceAreaMap from '../../components/ServiceAreaMap';
 import api from '../../lib/api';
 import { getErrorMessage } from '../../lib/errors';
 
@@ -150,7 +151,7 @@ function AreaForm({ area, services, onClose, onSaved }: { area: OperationalArea 
   const [city, setCity] = useState(area?.city ?? '');
   const [latitude, setLatitude] = useState(area?.centreLatitude ?? '');
   const [longitude, setLongitude] = useState(area?.centreLongitude ?? '');
-  const [radius, setRadius] = useState(area?.radiusKm ?? '');
+  const [radius, setRadius] = useState(String(area?.radiusKm ?? 10));
   const [serviceIds, setServiceIds] = useState<string[]>(area?.serviceIds ?? []);
   const [isActive, setIsActive] = useState(area?.isActive ?? true);
   const [submitting, setSubmitting] = useState(false);
@@ -193,10 +194,21 @@ function AreaForm({ area, services, onClose, onSaved }: { area: OperationalArea 
       <form onSubmit={submit} className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <Field label="Name" value={name} onChange={setName} required />
         <Field label="City" value={city} onChange={setCity} required />
-        <Field label="Centre latitude" value={latitude} onChange={setLatitude} type="number" min="-90" max="90" step="any" required />
-        <Field label="Centre longitude" value={longitude} onChange={setLongitude} type="number" min="-180" max="180" step="any" required />
         <Field label="Radius (km)" value={radius} onChange={setRadius} type="number" min="0" step="0.001" required />
         <label className="flex items-center gap-2 pt-7 text-sm text-gray-700"><input type="checkbox" checked={isActive} onChange={(event) => setIsActive(event.target.checked)} /> Active</label>
+        <div className="md:col-span-2">
+          <ServiceAreaMap
+            latitude={latitude === '' ? null : Number(latitude)}
+            longitude={longitude === '' ? null : Number(longitude)}
+            radiusKm={radius === '' ? 0 : Number(radius)}
+            onLocationChange={(nextLatitude, nextLongitude) => {
+              setLatitude(nextLatitude.toFixed(6));
+              setLongitude(nextLongitude.toFixed(6));
+            }}
+          />
+        </div>
+        <Field label="Centre latitude" value={latitude} onChange={setLatitude} type="number" min="-90" max="90" step="any" required />
+        <Field label="Centre longitude" value={longitude} onChange={setLongitude} type="number" min="-180" max="180" step="any" required />
         <div className="md:col-span-2"><p className="mb-2 text-sm font-medium text-gray-700">Services <span className="font-normal text-gray-400">(none selected means all services)</span></p><div className="grid grid-cols-1 gap-2 rounded-lg border border-gray-200 p-3 sm:grid-cols-2 lg:grid-cols-3">{services.map((service) => <label key={service._id} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={serviceIds.includes(service._id)} onChange={() => toggleService(service._id)} />{service.name}</label>)}</div></div>
         <div className="flex justify-end gap-3 md:col-span-2"><button type="button" onClick={onClose} className="px-4 py-2 text-sm text-gray-600">Cancel</button><button disabled={submitting} className="rounded-lg bg-amber-400 px-4 py-2 text-sm font-semibold disabled:opacity-50">{submitting ? 'Saving...' : 'Save Area'}</button></div>
       </form>

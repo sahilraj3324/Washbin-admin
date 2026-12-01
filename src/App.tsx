@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import AdminLayout from './layouts/AdminLayout';
@@ -9,7 +10,10 @@ import CategoryList from './pages/categories/CategoryList';
 import ServiceList from './pages/services/ServiceList';
 import PartnerList from './pages/partners/PartnerList';
 import BookingList from './pages/bookings/BookingList';
-import OperationalAreaList from './pages/service-areas/OperationalAreaList';
+
+const OperationalAreaList = lazy(
+  () => import('./pages/service-areas/OperationalAreaList'),
+);
 
 function App() {
   return (
@@ -25,7 +29,20 @@ function App() {
             <Route path="/services" element={<ServiceList />} />
             <Route path="/partners" element={<PartnerList />} />
             <Route path="/bookings" element={<BookingList />} />
-            <Route path="/service-areas" element={<OperationalAreaList />} />
+            <Route
+              path="/service-areas"
+              element={
+                <Suspense
+                  fallback={
+                    <div className="py-12 text-center text-gray-400">
+                      Loading map...
+                    </div>
+                  }
+                >
+                  <OperationalAreaList />
+                </Suspense>
+              }
+            />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
