@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import api from '../../lib/api';
+import ErrorAlert from '../../components/ErrorAlert';
+import { getErrorMessage } from '../../lib/errors';
 
 interface Category {
   _id: string;
@@ -13,6 +15,8 @@ interface Service {
   name: string;
   slug: string;
   description: string;
+  imageUrl?: string;
+  iconUrl?: string;
   pricingType: string;
   basePrice: number;
   estimatedDurationMinutes?: number;
@@ -27,47 +31,49 @@ export default function ServiceList() {
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<Service | null>(null);
+  const [error, setError] = useState('');
+  const [reloadKey, setReloadKey] = useState(0);
 
   const categoryId = searchParams.get('categoryId') ?? '';
 
-  const fetchServices = async () => {
-    setLoading(true);
-    try {
-      const params: Record<string, string> = {};
-      if (categoryId) params.categoryId = categoryId;
-      const res = await api.get('/admin/services', { params });
-      setServices(res.data);
-    } catch {
-      // handled
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const fetchCategories = async () => {
-    try {
-      const res = await api.get('/admin/categories');
-      setCategories(res.data);
-    } catch {
-      // silent
-    }
-  };
-
   useEffect(() => {
-    fetchCategories();
+    const fetchCategories = async () => {
+      try {
+        const res = await api.get('/admin/categories');
+        setCategories(res.data);
+      } catch (requestError) {
+        setError(getErrorMessage(requestError, 'Unable to load categories.'));
+      }
+    };
+
+    void fetchCategories();
   }, []);
 
   useEffect(() => {
-    fetchServices();
-  }, [categoryId]);
+    const fetchServices = async () => {
+      setLoading(true);
+      try {
+        const params: Record<string, string> = {};
+        if (categoryId) params.categoryId = categoryId;
+        const res = await api.get('/admin/services', { params });
+        setServices(res.data);
+      } catch (requestError) {
+        setError(getErrorMessage(requestError, 'Unable to load services.'));
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    void fetchServices();
+  }, [categoryId, reloadKey]);
 
   const handleDelete = async (id: string, name: string) => {
     if (!confirm(`Delete service "${name}"?`)) return;
     try {
       await api.delete(`/admin/services/${id}`);
       setServices((prev) => prev.filter((s) => s._id !== id));
-    } catch {
-      // silent
+    } catch (requestError) {
+      setError(getErrorMessage(requestError, 'Unable to delete the service.'));
     }
   };
 
@@ -77,15 +83,15 @@ export default function ServiceList() {
         isActive: !svc.isActive,
       });
       setServices((prev) => prev.map((s) => (s._id === svc._id ? res.data : s)));
-    } catch {
-      // silent
+    } catch (requestError) {
+      setError(getErrorMessage(requestError, 'Unable to update the service.'));
     }
   };
 
   const handleSaved = () => {
     setShowForm(false);
     setEditing(null);
-    fetchServices();
+    setReloadKey((value) => value + 1);
   };
 
   const getCategoryName = (id: string) =>
@@ -114,6 +120,8 @@ export default function ServiceList() {
           + Add Service
         </button>
       </div>
+
+      <ErrorAlert message={error} />
 
       <div className="mb-4">
         <select
@@ -165,8 +173,10 @@ export default function ServiceList() {
               {services.map((svc) => (
                 <tr key={svc._id} className="border-b border-gray-100 hover:bg-gray-50">
                   <td className="px-4 py-3">
-                    <div className="font-medium text-gray-900">{svc.name}</div>
-                    <div className="text-xs text-gray-400 font-mono">{svc.slug}</div>
+                    <div className="flex items-center gap-3">
+                      {svc.iconUrl && <img src={svc.iconUrl} alt="" className="h-8 w-8 rounded object-cover" />}
+                      <div><div className="font-medium text-gray-900">{svc.name}</div><div className="text-xs text-gray-400 font-mono">{svc.slug}</div></div>
+                    </div>
                   </td>
                   <td className="px-4 py-3 text-gray-600">{getCategoryName(svc.categoryId)}</td>
                   <td className="px-4 py-3 text-gray-900">
@@ -230,6 +240,8 @@ function ServiceForm({
   const [categoryId, setCategoryId] = useState(service?.categoryId ?? defaultCategoryId ?? '');
   const [name, setName] = useState(service?.name ?? '');
   const [description, setDescription] = useState(service?.description ?? '');
+  const [imageUrl, setImageUrl] = useState(service?.imageUrl ?? '');
+  const [iconUrl, setIconUrl] = useState(service?.iconUrl ?? '');
   const [pricingType, setPricingType] = useState(service?.pricingType ?? 'fixed');
   const [basePrice, setBasePrice] = useState(service?.basePrice ?? 0);
   const [estimatedDurationMinutes, setEstimatedDurationMinutes] = useState(
@@ -249,6 +261,8 @@ function ServiceForm({
         categoryId,
         name,
         description,
+        imageUrl: imageUrl || undefined,
+        iconUrl: iconUrl || undefined,
         pricingType,
         basePrice,
         estimatedDurationMinutes: estimatedDurationMinutes ? Number(estimatedDurationMinutes) : undefined,
@@ -261,8 +275,8 @@ function ServiceForm({
         await api.post('/admin/services', data);
       }
       onSaved();
-    } catch (err: any) {
-      setError(err.response?.data?.message ?? 'Failed to save');
+    } catch (err: unknown) {
+      setError(getErrorMessage(err, 'Failed to save'));
     } finally {
       setSubmitting(false);
     }
@@ -312,6 +326,26 @@ function ServiceForm({
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             rows={2}
+            className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-amber-400"
+          />
+        </div>
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-1">Image URL</label>
+          <input
+            type="url"
+            value={imageUrl}
+            onChange={(e) => setImageUrl(e.target.value)}
+            placeholder="https://..."
+            className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-amber-400"
+          />
+        </div>
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-1">Icon URL</label>
+          <input
+            type="url"
+            value={iconUrl}
+            onChange={(e) => setIconUrl(e.target.value)}
+            placeholder="https://..."
             className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-amber-400"
           />
         </div>

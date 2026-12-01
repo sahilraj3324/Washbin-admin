@@ -7,6 +7,9 @@ import CustomerList from './pages/customers/CustomerList';
 import CustomerDetail from './pages/customers/CustomerDetail';
 import CategoryList from './pages/categories/CategoryList';
 import ServiceList from './pages/services/ServiceList';
+import PartnerList from './pages/partners/PartnerList';
+import BookingList from './pages/bookings/BookingList';
+import OperationalAreaList from './pages/service-areas/OperationalAreaList';
 
 function App() {
   return (
@@ -20,6 +23,9 @@ function App() {
             <Route path="/customers/:id" element={<CustomerDetail />} />
             <Route path="/categories" element={<CategoryList />} />
             <Route path="/services" element={<ServiceList />} />
+            <Route path="/partners" element={<PartnerList />} />
+            <Route path="/bookings" element={<BookingList />} />
+            <Route path="/service-areas" element={<OperationalAreaList />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
